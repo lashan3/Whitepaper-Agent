@@ -1,0 +1,11 @@
+services:
+  whitepaper:
+    build: .
+    container_name: whitepaper-agent
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "8000"
+    ports:
+      - "8000:8000"
