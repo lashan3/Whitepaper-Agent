@@ -137,7 +137,7 @@ Long-form architecture write-up: [`docs/architecture.md`](docs/architecture.md).
 ### Docker (one command)
 
 ```bash
-git clone https://github.com/lashan3/whitepaper-agent.git
+git clone https://github.com/lashan3/Whitepaper-Agent.git
 cd whitepaper-agent
 cp .env.example .env
 # edit .env — set OPENAI_API_KEY and PERPLEXITY_API_KEY
@@ -149,7 +149,7 @@ Open <http://localhost:8000>.
 ### Manual install
 
 ```bash
-git clone https://github.com/lashan3/whitepaper-agent.git
+git clone https://github.com/lashan3/Whitepaper-Agent.git
 cd whitepaper-agent
 
 python -m venv .venv

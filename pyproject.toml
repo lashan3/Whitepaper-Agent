@@ -49,9 +49,9 @@ dev = [
 whitepaper = "whitepaper_agent.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/lashan3/whitepaper-agent"
-Repository = "https://github.com/lashan3/whitepaper-agent"
-Issues = "https://github.com/lashan3/whitepaper-agent/issues"
+Homepage = "https://github.com/lashan3/Whitepaper-Agent"
+Repository = "https://github.com/lashan3/Whitepaper-Agent"
+Issues = "https://github.com/lashan3/Whitepaper-Agent/issues"
 
 [tool.setuptools]
 packages = ["whitepaper_agent", "whitepaper_agent.server"]
