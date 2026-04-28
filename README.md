@@ -23,9 +23,9 @@ The Executive Summary is always written **last** — it can only synthesise once
 
 ---
 
-## Demo
+## What it looks like
 
-> Drop a screenshot or GIF here once you've run a whitepaper end-to-end. Best grabs are the Narrative Pitch (chapter list with thesis assignments) and the streaming critic→revise→pass loop.
+The UI is chat-style — the agent walks through scoping, drafts each section, runs the silent critic between drafts, and exports a downloadable `.docx`. Sketch of the drafting flow:
 
 ```
 ┌──────────────────────────────────────────────────────────────┐

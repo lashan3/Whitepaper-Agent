@@ -18,6 +18,7 @@ Internal:
 from __future__ import annotations
 
 import json
+import threading
 import time
 from typing import Generator, List, Optional, Union
 
@@ -81,9 +82,18 @@ class WhitepaperAgent:
         return self.store.get(session_id)
 
     def handle_message(
-        self, session_id: str, message: str
+        self,
+        session_id: str,
+        message: str,
+        *,
+        cancel_event: Optional[threading.Event] = None,
     ) -> Generator[str, None, None]:
-        """Drive the brain through one user turn. Yields markdown chunks."""
+        """Drive the brain through one user turn. Yields markdown chunks.
+
+        `cancel_event` is checked at each ReAct iteration boundary so the
+        agent (and its in-flight LLM calls) wind down cleanly when the
+        client clicks Stop.
+        """
         state = self.store.get(session_id)
         if state is None:
             yield "⚠️ Session not found. Please start a new session.\n"
@@ -94,7 +104,7 @@ class WhitepaperAgent:
             return
 
         try:
-            yield from self._react_loop(state, msg)
+            yield from self._react_loop(state, msg, cancel_event=cancel_event)
         except Exception as e:
             yield f"\n\n⚠️ Pipeline error: {e}\n"
 
@@ -156,7 +166,11 @@ class WhitepaperAgent:
     # ────────────────────────────────────────────────────────────────
 
     def _react_loop(
-        self, state: SessionState, user_msg: str
+        self,
+        state: SessionState,
+        user_msg: str,
+        *,
+        cancel_event: Optional[threading.Event] = None,
     ) -> Generator[str, None, None]:
         """One user turn → brain reasoning + tool dispatch → assistant response.
 
@@ -164,6 +178,9 @@ class WhitepaperAgent:
         `set_phase("outline" | "research")` call — the wipe preserves the user
         message, the assistant set_phase call, and the tool result, then drops
         everything before.
+
+        `cancel_event` is checked at the top of each ReAct iteration so the
+        loop exits cleanly between brain turns when the client clicks Stop.
         """
         c = self.config
         system_prompt = build_brain_system_prompt()
@@ -178,6 +195,11 @@ class WhitepaperAgent:
 
         try:
             for iteration in range(c.react_max_iterations):
+                if cancel_event is not None and cancel_event.is_set():
+                    if think_open:
+                        yield "</think>\n\n"
+                    yield "\n_[Cancelled]_\n"
+                    return
                 stream = stream_llm_with_tools(
                     api_key=c.openai_api_key,
                     base_url=c.openai_base_url,

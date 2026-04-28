@@ -15,11 +15,12 @@ from __future__ import annotations
 import asyncio
 import io
 import json
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Optional
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -103,7 +104,7 @@ def get_session(session_id: str) -> dict:
 
 
 @app.post("/api/sessions/{session_id}/messages")
-async def post_message(session_id: str, req: MessageRequest):
+async def post_message(request: Request, session_id: str, req: MessageRequest):
     state = _store.get(session_id)
     if state is None:
         raise HTTPException(status_code=404, detail="Session not found.")
@@ -115,10 +116,13 @@ async def post_message(session_id: str, req: MessageRequest):
 
     queue: asyncio.Queue = asyncio.Queue()
     loop = asyncio.get_running_loop()
+    cancel_event = threading.Event()
 
     def _produce() -> None:
         try:
-            for chunk in _agent.handle_message(session_id, req.message):
+            for chunk in _agent.handle_message(
+                session_id, req.message, cancel_event=cancel_event
+            ):
                 asyncio.run_coroutine_threadsafe(
                     queue.put({"type": "chunk", "content": chunk}), loop
                 )
@@ -150,7 +154,16 @@ async def post_message(session_id: str, req: MessageRequest):
 
     async def _events():
         while True:
-            event = await queue.get()
+            # Detect client disconnect (Stop button) and signal the agent
+            # thread to wind down. Poll on a 0.5s queue timeout so disconnects
+            # are caught quickly without busy-waiting.
+            if await request.is_disconnected():
+                cancel_event.set()
+                break
+            try:
+                event = await asyncio.wait_for(queue.get(), timeout=0.5)
+            except asyncio.TimeoutError:
+                continue
             yield f"data: {json.dumps(event)}\n\n"
             if event.get("type") == "done":
                 break

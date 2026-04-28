@@ -445,6 +445,16 @@ a:hover { color: var(--accent-hover); }
   cursor: not-allowed;
 }
 
+/* Stop variant — same button, swapped icon + red background while a turn is in flight. */
+.composer__send.is-stop {
+  background: var(--danger);
+}
+.composer__send.is-stop:hover:not(:disabled) {
+  background: var(--danger);
+  filter: brightness(1.12);
+  transform: translateY(-1px);
+}
+
 .status-bar {
   margin: 6px 4px 0;
   font-size: 12.5px;

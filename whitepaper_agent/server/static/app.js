@@ -52,6 +52,34 @@
   const statusBar = el("statusBar");
   const composerActions = el("composerActions");
 
+  // Send / Stop button states — same button toggles between submitting a new
+  // message and aborting the in-flight one.
+  const SEND_SVG_INNER =
+    '<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>';
+  const STOP_SVG_INNER =
+    '<rect x="6" y="6" width="12" height="12" rx="1" fill="currentColor" stroke="none"/>';
+
+  let abortController = null;
+
+  function setRunning(yes) {
+    const svg = sendBtn.querySelector("svg");
+    if (yes) {
+      sendBtn.classList.add("is-stop");
+      sendBtn.setAttribute("aria-label", "Stop");
+      sendBtn.title = "Stop";
+      if (svg) svg.innerHTML = STOP_SVG_INNER;
+      sendBtn.disabled = false;
+      composerInput.disabled = true;
+    } else {
+      sendBtn.classList.remove("is-stop");
+      sendBtn.setAttribute("aria-label", "Send");
+      sendBtn.title = "Send";
+      if (svg) svg.innerHTML = SEND_SVG_INNER;
+      sendBtn.disabled = false;
+      composerInput.disabled = false;
+    }
+  }
+
   // ── Phase indicator ─────────────────────────────────────────────
   function updatePhaseIndicator(currentPhase) {
     const order = ["input", "outline", "research", "drafting", "review", "final"];
@@ -146,8 +174,8 @@
     addUserMessage(message);
     const assistantMsg = addAssistantMessage();
 
-    sendBtn.disabled = true;
-    composerInput.disabled = true;
+    abortController = new AbortController();
+    setRunning(true);
     statusBar.textContent = "Thinking…";
     statusBar.classList.remove("is-error");
 
@@ -156,6 +184,7 @@
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message }),
+        signal: abortController.signal,
       });
 
       if (!resp.ok) {
@@ -186,11 +215,15 @@
         }
       }
     } catch (err) {
-      statusBar.textContent = `Error: ${err.message}`;
-      statusBar.classList.add("is-error");
+      if (err.name === "AbortError") {
+        statusBar.textContent = "Cancelled.";
+      } else {
+        statusBar.textContent = `Error: ${err.message}`;
+        statusBar.classList.add("is-error");
+      }
     } finally {
-      sendBtn.disabled = false;
-      composerInput.disabled = false;
+      setRunning(false);
+      abortController = null;
       composerInput.focus();
     }
   }
@@ -305,6 +338,11 @@
 
   composer.addEventListener("submit", (e) => {
     e.preventDefault();
+    // While a turn is in flight the same button acts as a Stop button.
+    if (sendBtn.classList.contains("is-stop")) {
+      abortController?.abort();
+      return;
+    }
     const msg = composerInput.value.trim();
     if (!msg) return;
     composerInput.value = "";
